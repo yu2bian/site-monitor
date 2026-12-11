@@ -1,7 +1,13 @@
 #!/bin/bash
-# chihugame.cn 拨测：只看域名可达性（访客视角）
+# chihugame.cn 海外拨测：只看域名可达性（GitHub Actions 海外节点视角）
 # up=域名 200  down=其他（超时/5xx/403 都算挂）
-# 只在状态变化时通过 Server酱 推送微信
+#
+# 2026-12-11 起：只写 state.txt + 日志，不推微信。
+# 原因：海外节点到巴西源站的链路经常抖动，curl 偶发 000（连接超时）并非真宕机
+#       （2026-12-11 09:21 一次 000 误报骚扰）。真正可用性以服务器本机
+#       fx-alert.sh（二次探测 + 国内视角）为准。
+# 若将来要恢复推送，把 PUSH=1 即可；提示词已按现状改好，不再提过时的 Cloudflare 橙云。
+PUSH=0
 KEY="${SERVERCHAN_KEY}"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
 
@@ -15,19 +21,26 @@ echo "$now" > state.txt
 
 echo "$(date -u '+%F %T') UTC prev=$prev now=$now site=$c_site"
 
+# 首次运行 / 状态没变：不推送
 [ "$prev" = "unknown" ] && exit 0
 [ "$prev" = "$now" ] && exit 0
 
+# 海外视角只记录，不骚扰微信（down 与恢复都不推，避免只收到孤立的「已恢复」）
+if [ "$PUSH" != "1" ]; then
+  echo "状态变化已记录（海外视角仅供参考），不推微信"
+  exit 0
+fi
+
 if [ "$now" = "down" ]; then
-  title="🔴 网站打不开！去 Cloudflare 点橙云"
+  title="🔴 海外拨测：网站打不开（可能是链路抖动）"
   desp="状态码 $c_site
 
-**操作**：Cloudflare 后台 → DNS → 两条 A 记录 → 云朵点橙
-点完几分钟内会收到「已恢复访问」的确认推送。$(date -u '+%F %T') UTC"
+**说明**：这是 GitHub 海外节点的拨测结果，000 多为海外到源站的链路抖动，不代表国内真打不开。
+**操作**：先自己打开 https://chihugame.cn/ 确认；国内正常就忽略这条。
+本站已不使用 Cloudflare 代理，不要去点橙云。$(date -u '+%F %T') UTC"
 else
-  title="🟢 网站已恢复"
-  desp="状态码 $c_site，域名可访问。
-若橙云还开着，可把 Cloudflare 两条记录点回灰云提速。$(date -u '+%F %T') UTC"
+  title="🟢 海外拨测：网站已恢复"
+  desp="状态码 $c_site，域名可访问。$(date -u '+%F %T') UTC"
 fi
 
 curl -s -m 15 "https://sctapi.ftqq.com/${KEY}.send" \
