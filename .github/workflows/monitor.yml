@@ -2,10 +2,9 @@ name: site-monitor
 
 on:
   schedule:
-    # GitHub 对 */5 极高频 cron 常跳过，改错峰三条提高命中率（公开仓 Actions 免费无限）
-    - cron: '*/10 * * * *'
-    - cron: '3-59/10 * * * *'
-    - cron: '7-59/10 * * * *'
+    # 单条 15 分钟拨测：原三条错峰 */10 实际约 3~4 分钟一次，海外链路抖动易误判；
+    # GitHub 也会跳过高频 cron，15 分钟更稳且足够（2026-12-18）
+    - cron: '*/15 * * * *'
   workflow_dispatch:
   repository_dispatch:
     types: [probe]
